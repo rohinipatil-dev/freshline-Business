@@ -1,0 +1,25 @@
+# Environments
+.env
+.aca-deploy.env
+.aca-db.secret
+.aca-dashboard.url
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+.next/
+
+# Azure Functions
+azure-functions/local.settings.json
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

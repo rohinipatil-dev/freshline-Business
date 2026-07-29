@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.aca-deploy.env
+.aca-db.secret
+.pytest_cache/
+.mypy_cache/
+tests/
+scripts/Deploy-Aca.ps1
+scripts/deploy_aca.sh
+*.md
+.git/
+.gitignore
+infra/
