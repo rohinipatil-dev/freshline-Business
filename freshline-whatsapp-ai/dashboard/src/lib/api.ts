@@ -104,6 +104,47 @@ export function getConversation(phone: string) {
   );
 }
 
+export type CatalogStats = {
+  total_skus: number;
+  categories: { name: string; count: number }[];
+};
+
+export type CatalogImportResult = {
+  ok: boolean;
+  filename: string;
+  prune: boolean;
+  imported: number;
+  pruned: number;
+  total_in_db: number;
+};
+
+export function getCatalogStats() {
+  return apiFetch<CatalogStats>("/api/catalog/stats");
+}
+
+export async function importCatalogFile(
+  file: File,
+  prune: boolean
+): Promise<CatalogImportResult> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("prune", prune ? "true" : "false");
+
+  const res = await fetch(`${apiBase()}/api/catalog/import`, {
+    method: "POST",
+    headers: {
+      "X-API-Key": apiKey(),
+    },
+    body: form,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`${res.status} /api/catalog/import: ${text}`);
+  }
+  return res.json() as Promise<CatalogImportResult>;
+}
+
 export function formatStatus(status: string): string {
   return status.replaceAll("_", " ");
 }

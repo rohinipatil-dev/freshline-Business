@@ -4,6 +4,7 @@ import { logoutDashboard } from "@/app/actions";
 const links = [
   { href: "/", label: "Orders" },
   { href: "/conversations", label: "Conversations" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export function Shell({

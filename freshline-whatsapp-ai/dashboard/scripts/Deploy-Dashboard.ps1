@@ -33,6 +33,9 @@ if (-not $dashPassword) { throw "Set DASHBOARD_PASSWORD in dashboard/.env.local 
 $dashSessionSecret = $localEnv["DASHBOARD_SESSION_SECRET"]
 if (-not $dashSessionSecret) { $dashSessionSecret = $env:DASHBOARD_SESSION_SECRET }
 if (-not $dashSessionSecret) { $dashSessionSecret = $dashKey }
+$dashEmail = $localEnv["DASHBOARD_EMAIL"]
+if (-not $dashEmail) { $dashEmail = $env:DASHBOARD_EMAIL }
+if (-not $dashEmail) { $dashEmail = "freshlineadmin@autothinker.org" }
 
 $ACR_LOGIN = (az acr show -n $ACR_NAME -g $RG --query loginServer -o tsv).Trim()
 $ACR_USER = (az acr credential show -n $ACR_NAME --query username -o tsv).Trim()
@@ -78,6 +81,7 @@ $outputsJson = az deployment group create `
         dashboardApiKey=$dashKey `
         dashboardPassword=$dashPassword `
         dashboardSessionSecret=$dashSessionSecret `
+        dashboardEmail=$dashEmail `
     --query properties.outputs -o json
 
 $outputs = $outputsJson | ConvertFrom-Json

@@ -2,9 +2,14 @@ import { randomBytes, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 
 const SESSION_COOKIE = "freshline_ops_session";
+const DEFAULT_EMAIL = "freshlineadmin@autothinker.org";
 
 function dashboardPassword(): string {
   return process.env.DASHBOARD_PASSWORD || "";
+}
+
+function dashboardEmail(): string {
+  return (process.env.DASHBOARD_EMAIL || DEFAULT_EMAIL).trim().toLowerCase();
 }
 
 function sessionSecret(): string {
@@ -15,8 +20,23 @@ function sessionTokenValue(): string {
   return sessionSecret();
 }
 
+function safeEqual(a: string, b: string): boolean {
+  try {
+    const left = Buffer.from(a);
+    const right = Buffer.from(b);
+    if (left.length !== right.length) return false;
+    return timingSafeEqual(left, right);
+  } catch {
+    return false;
+  }
+}
+
 export function isDashboardAuthConfigured(): boolean {
   return Boolean(dashboardPassword() && sessionSecret());
+}
+
+export function allowedDashboardEmail(): string {
+  return dashboardEmail();
 }
 
 export async function isAuthenticated(): Promise<boolean> {
@@ -25,12 +45,7 @@ export async function isAuthenticated(): Promise<boolean> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return false;
 
-  const expected = sessionTokenValue();
-  try {
-    return timingSafeEqual(Buffer.from(token), Buffer.from(expected));
-  } catch {
-    return false;
-  }
+  return safeEqual(token, sessionTokenValue());
 }
 
 export async function createSession(): Promise<void> {
@@ -55,14 +70,13 @@ export async function clearSession(): Promise<void> {
   });
 }
 
-export function validatePassword(input: string): boolean {
-  const expected = dashboardPassword();
-  if (!expected) return true;
-  try {
-    return timingSafeEqual(Buffer.from(input), Buffer.from(expected));
-  } catch {
-    return false;
-  }
+export function validateCredentials(email: string, password: string): boolean {
+  const expectedEmail = dashboardEmail();
+  const expectedPassword = dashboardPassword();
+  if (!expectedPassword) return false;
+
+  const normalizedEmail = (email || "").trim().toLowerCase();
+  return safeEqual(normalizedEmail, expectedEmail) && safeEqual(password, expectedPassword);
 }
 
 export function generateSessionSecret(): string {

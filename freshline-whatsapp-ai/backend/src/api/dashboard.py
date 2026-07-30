@@ -5,11 +5,19 @@ Auth: every request must include header X-API-Key matching DASHBOARD_API_KEY.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+import os
+import tempfile
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from src.config.settings import get_settings
 from src.db.db_connection import get_connection
+from src.db.import_catalog import import_catalog
+from src.utils.logger import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
@@ -20,6 +28,9 @@ ALLOWED_STATUSES = (
     "delivered",
     "cancelled",
 )
+
+MAX_CATALOG_BYTES = 15 * 1024 * 1024  # 15 MB
+ALLOWED_CATALOG_SUFFIXES = {".xlsx", ".xls"}
 
 
 def require_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> None:
@@ -232,4 +243,78 @@ def get_conversation(phone: str, limit: int = 100) -> dict:
             else None
         ),
         "messages": messages,
+    }
+
+
+@router.get("/catalog/stats", dependencies=[Depends(require_api_key)])
+def catalog_stats() -> dict:
+    """Return basic catalog counts for the Settings page."""
+    with get_connection() as conn:
+        total = conn.execute("SELECT count(*) FROM catalog").fetchone()[0]
+        categories = conn.execute(
+            """
+            SELECT coalesce(nullif(trim(category), ''), 'Uncategorized') AS cat,
+                   count(*) AS n
+            FROM catalog
+            GROUP BY 1
+            ORDER BY n DESC
+            LIMIT 12
+            """
+        ).fetchall()
+    return {
+        "total_skus": int(total),
+        "categories": [{"name": r[0], "count": int(r[1])} for r in categories],
+    }
+
+
+@router.post("/catalog/import", dependencies=[Depends(require_api_key)])
+async def catalog_import(
+    file: UploadFile = File(...),
+    prune: bool = Form(False),
+) -> dict:
+    """Upload a Freshline catalog Excel export and upsert SKUs/prices."""
+    filename = (file.filename or "").strip()
+    suffix = Path(filename).suffix.lower()
+    if suffix not in ALLOWED_CATALOG_SUFFIXES:
+        raise HTTPException(
+            status_code=400,
+            detail="Upload an Excel file (.xlsx or .xls) exported from Freshline.",
+        )
+
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    if len(raw) > MAX_CATALOG_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large (max {MAX_CATALOG_BYTES // (1024 * 1024)} MB)",
+        )
+
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+            tmp.write(raw)
+            tmp_path = tmp.name
+        stats = import_catalog(tmp_path, prune=prune)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception:
+        logger.exception("Catalog import failed for %s", filename)
+        raise HTTPException(status_code=500, detail="Catalog import failed") from None
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+    logger.info(
+        "Catalog import ok file=%s imported=%s pruned=%s total=%s",
+        filename,
+        stats["imported"],
+        stats["pruned"],
+        stats["total_in_db"],
+    )
+    return {
+        "ok": True,
+        "filename": filename,
+        "prune": prune,
+        **stats,
     }

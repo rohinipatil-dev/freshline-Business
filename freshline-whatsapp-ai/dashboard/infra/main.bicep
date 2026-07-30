@@ -28,6 +28,9 @@ param dashboardPassword string
 @secure()
 param dashboardSessionSecret string
 
+@description('Allowed dashboard login email')
+param dashboardEmail string = 'freshlineadmin@autothinker.org'
+
 param appName string = 'freshline-dashboard'
 
 resource cae 'Microsoft.App/managedEnvironments@2024-03-01' existing = {
@@ -75,19 +78,20 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'DASHBOARD_API_KEY', secretRef: 'dashboard-api-key' }
             { name: 'DASHBOARD_PASSWORD', secretRef: 'dashboard-password' }
             { name: 'DASHBOARD_SESSION_SECRET', secretRef: 'dashboard-session-secret' }
+            { name: 'DASHBOARD_EMAIL', value: dashboardEmail }
             { name: 'PORT', value: '3000' }
             { name: 'HOSTNAME', value: '0.0.0.0' }
           ]
           probes: [
             {
               type: 'Liveness'
-              httpGet: { path: '/', port: 3000 }
+              httpGet: { path: '/login', port: 3000 }
               initialDelaySeconds: 20
               periodSeconds: 30
             }
             {
               type: 'Readiness'
-              httpGet: { path: '/', port: 3000 }
+              httpGet: { path: '/login', port: 3000 }
               initialDelaySeconds: 10
               periodSeconds: 10
             }

@@ -119,6 +119,7 @@ Each agent has a dedicated spec in `docs/agent-specs/`.
 All documentation lives under `/docs`:
 
 ### **Architecture**
+- Founder Architecture Design Document (`architecture/founder-architecture-design.md`)
 - System Architecture  
 - Backend Architecture  
 - Dashboard Architecture  

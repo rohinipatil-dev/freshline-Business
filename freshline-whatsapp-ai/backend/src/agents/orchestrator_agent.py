@@ -8,6 +8,7 @@ import re
 
 from src.agents.address_agent import AddressAgent
 from src.agents.catalog_agent import CatalogAgent
+from src.agents.dashboard_agent import DashboardAgent
 from src.agents.delivery_agent import DeliveryAgent
 from src.agents.intent_agent import IntentAgent, IntentResult
 from src.agents.order_agent import OrderAgent
@@ -59,6 +60,7 @@ class OrchestratorAgent:
         self.address_agent = AddressAgent()
         self.delivery_agent = DeliveryAgent()
         self.invoice_service = InvoiceService()
+        self.dashboard_agent = DashboardAgent()
         self.state_store = StateStore()
 
     def handle(self, msg: dict) -> str:
@@ -591,7 +593,18 @@ class OrchestratorAgent:
         state.checkout = None
 
         invoice = self.invoice_service.create_order(phone, state)
+        # Capture fulfillment fields before clearing conversation state.
+        sync_payload = {
+            **invoice,
+            "phone": phone,
+            "status": "confirmed",
+            "delivery_slot": state.delivery_slot,
+            "payment_method": state.payment_method,
+            "delivery_address": state.address,
+        }
         self.state_store.clear(phone)
+        # Never block the chef confirmation on Function / storage failures.
+        self.dashboard_agent.push_order_async(sync_payload)
 
         lines = [
             f"Order {invoice['order_id']} confirmed! Thank you.",
@@ -599,9 +612,9 @@ class OrchestratorAgent:
             self.order_agent.summary(FreshlineState(order_items=invoice["items"])),
             f"(Subtotal AED {invoice['subtotal']:.2f} + 5% VAT AED {invoice['vat']:.2f})",
             "",
-            f"Delivery: {state.delivery_slot}",
-            f"Address: {state.address}",
-            f"Payment: {state.payment_method}",
+            f"Delivery: {sync_payload['delivery_slot']}",
+            f"Address: {sync_payload['delivery_address']}",
+            f"Payment: {sync_payload['payment_method']}",
         ]
         return "\n".join(lines)
 

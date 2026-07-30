@@ -3,6 +3,8 @@
 .aca-deploy.env
 .aca-db.secret
 .aca-dashboard.url
+.aca-functions.env
+azure-functions/.aca-functions.env
 .venv/
 venv/
 

@@ -73,7 +73,10 @@ def import_catalog(xlsx_path: str, prune: bool = False) -> dict:
     """Upsert catalog rows; optionally prune SKUs absent from the sheet."""
     rows = load_rows(xlsx_path)
     if not rows:
-        raise SystemExit("No importable rows found - check the file format.")
+        raise ValueError(
+            "No importable rows found. Expected columns: "
+            "'Sku Code FreshLine', 'Product Description', 'RSP With VAT'."
+        )
 
     with get_connection() as conn:
         for r in rows:
@@ -120,5 +123,7 @@ if __name__ == "__main__":
             + (f", pruned {stats['pruned']}" if args.prune else "")
             + f". Catalog now has {stats['total_in_db']} products."
         )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     finally:
         close_pool()

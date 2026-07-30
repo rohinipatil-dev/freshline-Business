@@ -31,6 +31,11 @@ class Settings:
     dashboard_api_url: str = ""
     dashboard_api_key: str = ""
 
+    # Azure Functions (post-confirm hooks)
+    order_sync_url: str = ""
+    invoice_generator_url: str = ""
+    azure_function_key: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -48,4 +53,8 @@ def get_settings() -> Settings:
         database_url=os.getenv("DATABASE_URL", ""),
         dashboard_api_url=os.getenv("DASHBOARD_API_URL", ""),
         dashboard_api_key=os.getenv("DASHBOARD_API_KEY", ""),
+        order_sync_url=os.getenv("ORDER_SYNC_URL", ""),
+        invoice_generator_url=os.getenv("INVOICE_GENERATOR_URL", ""),
+        azure_function_key=os.getenv("AZURE_FUNCTION_KEY", "")
+        or os.getenv("DASHBOARD_API_KEY", ""),
     )
